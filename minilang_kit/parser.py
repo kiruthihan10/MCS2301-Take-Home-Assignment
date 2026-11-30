@@ -5,6 +5,9 @@ in the required format. Write one parse_... method per nonterminal of your
 grammar (grammar.ebnf), and rewrite left-recursive rules as loops
 (left-associative) or right recursion (right-associative).
 """
+
+from typing import Union
+
 from .ast_nodes import Node
 from .errors import ParseError
 from .lexer import Token, tokenize
@@ -26,18 +29,22 @@ class Parser:
             self.pos += 1
         return tok
 
-    def check(self, kind: str, value: str | None = None) -> bool:
+    def check(self, kind: str, value: Union[str, None] = None) -> bool:
+        """
+        Return whether the next token matches the given kind and value.
+        If value is None, only the kind is checked.
+        """
         tok = self.peek()
         return tok.kind == kind and (value is None or tok.value == value)
 
-    def match(self, kind: str, value: str | None = None) -> bool:
+    def match(self, kind: str, value: Union[str, None] = None) -> bool:
         """Consume the next token if it matches; return whether it did."""
         if self.check(kind, value):
             self.advance()
             return True
         return False
 
-    def expect(self, kind: str, value: str | None = None) -> Token:
+    def expect(self, kind: str, value: Union[str, None] = None) -> Token:
         """Consume the next token, or raise a parse error at its position."""
         if self.check(kind, value):
             return self.advance()
@@ -49,7 +56,7 @@ class Parser:
 
     def parse_program(self) -> Node:
         node = self.parse_expr()
-        self.expect("EOF")          # the whole input must be one expression
+        self.expect("EOF")  # the whole input must be one expression
         return node
 
     def parse_expr(self) -> Node:
