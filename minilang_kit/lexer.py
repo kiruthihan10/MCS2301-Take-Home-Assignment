@@ -76,6 +76,8 @@ def tokenize(source: str) -> list[Token]:
             ## Loop until end of the line from the #
             while i < n and source[i] != "\n":
                 i += 1
+                ## col value should be also increased since we are traversing each character in this
+                col += 1
             continue
 
         start_col = col
