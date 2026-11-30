@@ -29,6 +29,7 @@ KEYWORDS = {
     "and",
     "or",
     "not",
+    "xor",
 }
 
 # Add 'xor' (variant 3/8) or 'max' (variant 2/7) here if you need it.
