@@ -200,7 +200,7 @@ class Parser:
 
     def parse_power_expr(self) -> Node:
         """
-        Parse an expression with power operators, which are right-associative.
+        Parse an expression with power operators, which are left-associative.
             <factor> ('^' <factor>)*
         """
         node = self.parse_factor()
