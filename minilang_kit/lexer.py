@@ -11,13 +11,26 @@ The lexer recognises the tokens of every variant (% <= != , and the minus
 sign). Words such as 'xor' and 'max' are returned as IDENT tokens; if your
 variant needs one of them as a keyword, add it to VARIANT_KEYWORDS.
 """
+
 import string
 from dataclasses import dataclass
 
 from .errors import ParseError
 
-KEYWORDS = {"let", "in", "fun", "if", "then", "else", "true", "false",
-            "and", "or", "not"}
+KEYWORDS = {
+    "let",
+    "in",
+    "fun",
+    "if",
+    "then",
+    "else",
+    "true",
+    "false",
+    "and",
+    "or",
+    "not",
+    "xor",
+}
 
 # Add 'xor' (variant 3/8) or 'max' (variant 2/7) here if you need it.
 VARIANT_KEYWORDS: set[str] = set()
@@ -27,13 +40,12 @@ VARIANT_KEYWORDS: set[str] = set()
 DIGITS = set(string.digits)
 LETTERS = set(string.ascii_letters)
 
-OPERATORS = ["<=", "==", "!=", "+", "-", "*", "/", "^", "%", "<", "=",
-             "(", ")", ","]
+OPERATORS = ["<=", "==", "!=", "+", "-", "*", "/", "^", "%", "<", "=", "(", ")", ","]
 
 
 @dataclass
 class Token:
-    kind: str   # 'INT', 'IDENT', 'KEYWORD', 'OP' or 'EOF'
+    kind: str  # 'INT', 'IDENT', 'KEYWORD', 'OP' or 'EOF'
     value: str  # the text of the token ('' for EOF)
     line: int
     col: int
@@ -45,32 +57,46 @@ class Token:
 def tokenize(source: str) -> list[Token]:
     tokens: list[Token] = []
     i, line, col = 0, 1, 1
+    # i is the index of letter on whole source string we are looking at
+    # line is the number of line of the source we are looking at
+    # col is the is the index of letter on the line we are looking at
     n = len(source)
     while i < n:
         ch = source[i]
+
         if ch == "\n":
             i, line, col = i + 1, line + 1, 1
             continue
+
         if ch in " \t\r":
             i, col = i + 1, col + 1
             continue
-        if ch == "#":                      # comment to end of line
+
+        if ch == "#":  # comment to end of line
+            ## Loop until end of the line from the #
             while i < n and source[i] != "\n":
                 i += 1
+                ## col value should be also increased since we are traversing each character in this
+                col += 1
             continue
+
         start_col = col
+
         if ch in DIGITS:
             j = i
+            ## Find how many digits the number is
             while j < n and source[j] in DIGITS:
                 j += 1
             tokens.append(Token("INT", source[i:j], line, start_col))
             col += j - i
             i = j
             continue
+
         if ch in LETTERS:
             j = i
-            while j < n and (source[j] in LETTERS or source[j] in DIGITS
-                             or source[j] == "_"):
+            while j < n and (
+                source[j] in LETTERS or source[j] in DIGITS or source[j] == "_"
+            ):
                 j += 1
             word = source[i:j]
             kind = "KEYWORD" if word in KEYWORDS | VARIANT_KEYWORDS else "IDENT"
@@ -78,6 +104,7 @@ def tokenize(source: str) -> list[Token]:
             col += j - i
             i = j
             continue
+
         for op in OPERATORS:
             if source.startswith(op, i):
                 tokens.append(Token("OP", op, line, start_col))
