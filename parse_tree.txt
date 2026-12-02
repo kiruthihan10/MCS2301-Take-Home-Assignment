@@ -1,0 +1,8 @@
+2 ^ 3 ^ 2 - 4 - 1 * 3
+(- (- (^ (^ 2 3) 2) 4) (* 1 3))
+
+true or false xor true and false
+(or true (xor false (and true false)))
+
+1 + 2 <= 3 and 4 != 5
+(and (<= (+ 1 2) 3) (!= 4 5))
