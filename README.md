@@ -12,9 +12,9 @@ MCS2301 Principles of Programming Languages. Python 3.10 or later, standard libr
 | `minilang_kit/errors.py` | `ParseError`, `TypeCheckError`, `RuntimeErrorML`, which print the required one-line messages |
 | `minilang_kit/parser.py` | Parser skeleton with token helpers (`peek`, `match`, `expect`); **you write the grammar methods** |
 | `minilang_kit/typechecker.py` | **To be written** (Task 3) |
-| `minilang_kit/interpreter.py` | **To be written** (Task 4) |
+| `minilang_kit/interpreter.py` | AST interpreter with static and dynamic scoping |
 | `run_tests.py` | Test runner; also writes `results.txt` |
-| `tests/public/` | The five public test programs |
+| `tests/public/` | Public test programs |
 
 You may extend or replace any of these files.
 
@@ -43,6 +43,7 @@ Keys are `ast`, `check`, `static` and `dynamic`. For errors, the expected text o
 
     python run_tests.py                 # every .ml file under tests/
     python run_tests.py tests/public    # one folder only
+    python -m unittest discover -s tests -p 'test_*.py'  # interpreter unit tests
 
 The runner prints PASS or FAIL for each expectation and writes every command and its actual output to `results.txt`, which you submit in your repository.
 

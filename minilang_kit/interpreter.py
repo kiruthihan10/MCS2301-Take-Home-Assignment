@@ -1,21 +1,123 @@
-"""Interpreter for MiniLang (Task 4) - TO BE WRITTEN.
+"""Interpreter for MiniLang.
 
-scope is 'static' or 'dynamic'. Raise RuntimeErrorML(message) for run-time
-errors such as division by zero.
-
-Integer division rounds toward zero, so (0 - 7) / 2 is -3. Python's // rounds
-down (-7 // 2 is -4), so do not use it directly for negative operands.
-A negative exponent in ^ is a run-time error.
+Integer division rounds toward zero, so (0 - 7) / 2 is -3. A negative
+exponent in ^ is a run-time error.
 """
-from .ast_nodes import Node
-from .errors import RuntimeErrorML  # noqa: F401  (you will need it)
+from dataclasses import dataclass
+from typing import Optional
+
+from .ast_nodes import BinOp, Bool, Call, FunDef, If, Let, Max, Neg, Node, Not, Num, Var
+from .errors import RuntimeErrorML
+
+
+@dataclass
+class _Function:
+    param: str
+    body: Node
+    defining_env: Optional[dict]
+
+
+def _integer(value, context: str) -> int:
+    if not isinstance(value, int) or isinstance(value, bool):
+        raise RuntimeErrorML(f"{context} requires integers")
+    return value
+
+
+def _boolean(value, context: str) -> bool:
+    if not isinstance(value, bool):
+        raise RuntimeErrorML(f"{context} requires booleans")
+    return value
 
 
 def evaluate(node: Node, env: dict, scope: str):
-    # TODO: one case per node type. Under static scoping a function value
-    # must remember its defining environment (a closure); under dynamic
-    # scoping the body is evaluated in the environment at the call.
-    raise NotImplementedError("interpreter not implemented yet")
+    if scope not in ("static", "dynamic"):
+        raise RuntimeErrorML(f"unknown scope '{scope}'")
+
+    if isinstance(node, Num):
+        return node.value
+    if isinstance(node, Bool):
+        return node.value
+    if isinstance(node, Var):
+        if node.name not in env:
+            raise RuntimeErrorML(f"unbound variable '{node.name}'")
+        return env[node.name]
+    if isinstance(node, Let):
+        value = evaluate(node.value, env, scope)
+        body_env = env.copy()
+        body_env[node.name] = value
+        return evaluate(node.body, body_env, scope)
+    if isinstance(node, FunDef):
+        # The function's own binding is included so recursive calls work.
+        function_env = env.copy()
+        function = _Function(
+            node.param, node.body, function_env if scope == "static" else None
+        )
+        function_env[node.name] = function
+        return evaluate(node.rest, function_env, scope)
+    if isinstance(node, Call):
+        if node.name not in env:
+            raise RuntimeErrorML(f"undefined function '{node.name}'")
+        function = env[node.name]
+        if not isinstance(function, _Function):
+            raise RuntimeErrorML(f"'{node.name}' is not a function")
+
+        argument = evaluate(node.arg, env, scope)
+        call_env = (function.defining_env.copy()
+                    if scope == "static" else env.copy())
+        call_env[function.param] = argument
+        return evaluate(function.body, call_env, scope)
+    if isinstance(node, If):
+        condition = _boolean(evaluate(node.cond, env, scope), "if condition")
+        branch = node.then_branch if condition else node.else_branch
+        return evaluate(branch, env, scope)
+    if isinstance(node, Not):
+        return not _boolean(evaluate(node.expr, env, scope), "not")
+    if isinstance(node, Neg):
+        return -_integer(evaluate(node.expr, env, scope), "unary minus")
+    if isinstance(node, Max):
+        left = _integer(evaluate(node.left, env, scope), "max")
+        right = _integer(evaluate(node.right, env, scope), "max")
+        return max(left, right)
+    if isinstance(node, BinOp):
+        left = evaluate(node.left, env, scope)
+        if node.op == "and":
+            left = _boolean(left, "and")
+            return left and _boolean(evaluate(node.right, env, scope), "and")
+        if node.op == "or":
+            left = _boolean(left, "or")
+            return left or _boolean(evaluate(node.right, env, scope), "or")
+        right = evaluate(node.right, env, scope)
+
+        if node.op == "xor":
+            return (_boolean(left, "xor") != _boolean(right, "xor"))
+        if node.op in ("<", "<="):
+            left = _integer(left, node.op)
+            right = _integer(right, node.op)
+            return left < right if node.op == "<" else left <= right
+        if node.op in ("==", "!="):
+            result = left == right
+            return result if node.op == "==" else not result
+
+        left = _integer(left, node.op)
+        right = _integer(right, node.op)
+        if node.op == "+":
+            return left + right
+        if node.op == "-":
+            return left - right
+        if node.op == "*":
+            return left * right
+        if node.op == "/":
+            if right == 0:
+                raise RuntimeErrorML("division by zero")
+            quotient = abs(left) // abs(right)
+            return -quotient if (left < 0) != (right < 0) else quotient
+        if node.op == "^":
+            if right < 0:
+                raise RuntimeErrorML("negative exponent")
+            return left ** right
+        raise RuntimeErrorML(f"unknown operator '{node.op}'")
+
+    raise RuntimeErrorML(f"unsupported expression '{type(node).__name__}'")
 
 
 def format_value(value) -> str:
