@@ -12,6 +12,17 @@ from minilang_kit.errors import TypeCheckError
 
 class Node:
     def sexp(self) -> str:
+        """
+        Return this AST node as a Lisp-style S-expression.
+
+        Subclasses represent their node type and operands in a parenthesized
+        form, such as ``(+ 1 2)`` or ``(let x 1 x)``.  Child nodes must call
+        their own ``sexp()`` methods so the complete expression is rendered
+        recursively.  Leaf nodes represent values directly as strings.
+
+        Returns:
+            str: The textual S-expression representation of this node.
+        """
         raise NotImplementedError
 
 
