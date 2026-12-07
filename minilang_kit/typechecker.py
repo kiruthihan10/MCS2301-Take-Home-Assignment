@@ -5,11 +5,19 @@ attribute (variable name -> type) and the returned type is the synthesised
 attribute. Raise TypeCheckError(message) for type errors.
 """
 
-from .ast_nodes import BinOp, Bool, Let, Node, Num, Var
+from typing import Union
+
+from .ast_nodes import BinOp, Bool, If, Let, Node, Not, Num, Var
 from .errors import TypeCheckError
 
 INT, BOOL, FUN = "int", "bool", "int -> int"
 ARITHMETIC_OPERATORS = {"+", "-", "*", "/", "^"}
+BOOLEAN_OPERATORS = {"and", "or", "xor"}
+INTEGER_COMPARISON_OPERATORS = {
+    "<",
+    "<=",
+}
+EQUALITY_OPERATORS = {"==", "!="}
 
 
 def type_of(node: Node, env: dict[str, str]) -> str:
@@ -45,26 +53,106 @@ def type_of(node: Node, env: dict[str, str]) -> str:
         body_env[node.name] = value_type
         return type_of(node.body, body_env)
 
-    if isinstance(node, BinOp):
+    if isinstance(node, Not):
         """
-        Check if the operator is in the arithmetic operators set, if not raise a TypeCheckError
+        Extract the type of the expression inside the Not node and check if it is a boolean
+        If not raise a TypeCheckError
+        If it is a boolean, return BOOL
         """
-        if node.op not in ARITHMETIC_OPERATORS:
-            raise TypeCheckError(f"unsupported operator '{node.op}'")
+        expr_type = type_of(node.expr, env)
+        if expr_type != BOOL:
+            raise TypeCheckError(
+                f"operator 'not' requires bool operand, got {expr_type}"
+            )
+        return BOOL
 
+    if isinstance(node, If):
         """
-        Get the Left Operand Type and Right Operand Type
-        Check if both operands are type INT, if not raise a TypeCheckError
-        If all good, return INT
+        Extract the type of the condition, then branch and else branch of the If node
+        Check if the condition is a boolean, if not raise a TypeCheckError
+        Check if the then branch and else branch have the same type, if not raise a TypeCheckError
+        If all checks pass, return the type of the then branch (or else branch, since they are the same)
         """
+        cond_type = type_of(node.cond, env)
+        if cond_type != BOOL:
+            """
+            If Condition should be a boolean
+            """
+            raise TypeCheckError(f"if test requires bool, got {cond_type}")
+        then_type = type_of(node.then_branch, env)
+        else_type = type_of(node.else_branch, env)
+        if then_type != else_type:
+            raise TypeCheckError(
+                f"if branches have mismatched types: {then_type} and {else_type}"
+            )
+        return then_type  ## Since then_type and else_type are the same, we can return either one
+
+    if isinstance(node, BinOp):
         left_type = type_of(node.left, env)
         right_type = type_of(node.right, env)
-        if left_type != INT or right_type != INT:
-            raise TypeCheckError(
-                f"operator '{node.op}' requires int operands, "
-                f"got {left_type} and {right_type}"
+
+        def check_types(
+            expected_type: str, expected_type_format_str: str
+        ) -> Union[str, None]:
+            """
+            If the left and right types are not the expected type, return TypeCheckError message
+            If types matched return None
+            """
+
+            if left_type != expected_type or right_type != expected_type:
+                return (
+                    f"operator '{node.op}' requires {expected_type_format_str} operands, "
+                    f"got {left_type} and {right_type}"
+                )
+            return None
+
+        if node.op in BOOLEAN_OPERATORS:
+            """
+            If operator is a boolean operator, check if both left and right operands are of type BOOL
+            """
+            error_message = check_types(BOOL, "bool")
+            if error_message:
+                raise TypeCheckError(error_message)
+            return BOOL
+
+        if node.op in INTEGER_COMPARISON_OPERATORS:
+            """
+            If operator is an integer comparison operator, check if both left and right operands are of type INT
+            """
+            error_message = check_types(INT, "int")
+            if error_message:
+                raise TypeCheckError(error_message)
+            return BOOL
+
+        if node.op in EQUALITY_OPERATORS:
+            """
+            If it's an equality operator, 
+            Either both operands should be of type INT or both should be of type BOOL
+            """
+            valid_types = (
+                (left_type == INT and right_type == INT)
+                or (left_type == BOOL and right_type == BOOL)
             )
-        return INT
+            if not valid_types:
+                raise TypeCheckError(
+                    f"operator '!=' requires int or bool operands, "
+                    f"got {left_type} and {right_type}"
+                )
+            return BOOL
+
+        if node.op in ARITHMETIC_OPERATORS:
+            """
+            If operator is an arithmetic operator, check if both left and right operands are of type INT
+            """
+            error_message = check_types(INT, "int")
+            if error_message:
+                raise TypeCheckError(error_message)
+            return INT
+
+        """
+        If none of the operators are matched, raise a TypeCheckError for unsupported operator
+        """
+        raise TypeCheckError(f"unsupported operator '{node.op}'")
 
     """
     If none of the types are matched, raise a TypeCheckError for unsupported expression
