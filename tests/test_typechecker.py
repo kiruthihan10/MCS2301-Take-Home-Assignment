@@ -123,6 +123,62 @@ class TypeCheckerTests(unittest.TestCase):
             with self.subTest(source=source), self.assertRaises(TypeCheckError):
                 check(parse(source))
 
+    def test_integer_function_definitions_and_applications(self):
+        """
+        Check if function definitions and applications are correctly type-checked for integer types
+        """
+        self.assertEqual(
+            check(parse("let fun double(n) = n * 2 in double(3)")),
+            INT,
+        )
+        self.assertEqual(
+            check(parse("let fun addOne(n) = n + 1 in addOne(10)")),
+            INT,
+        )
+        self.assertEqual(
+            check(parse("let rate = 3 in let fun scale(n) = n * rate in scale(2)")),
+            INT,
+        )
+
+    def test_function_definition_rejects_boolean_body(self):
+        """
+        Check when boolean body is used in function definition, it raises a TypeCheckError
+        """
+        with self.assertRaises(TypeCheckError) as raised:
+            check(parse("let fun bad(n) = n < 0 in bad(1)"))
+        self.assertTrue(str(raised.exception).startswith("TYPE ERROR:"))
+        self.assertIn("body has type bool, expected int", str(raised.exception))
+
+    def test_function_application_rejects_boolean_argument(self):
+        """
+        Check when boolean argument is passed to a function, it raises a TypeCheckError
+        """
+        with self.assertRaises(TypeCheckError) as raised:
+            check(parse("let fun identity(n) = n in identity(true)"))
+        self.assertTrue(str(raised.exception).startswith("TYPE ERROR:"))
+        self.assertIn(
+            "function 'identity' requires int argument, got bool",
+            str(raised.exception),
+        )
+
+    def test_call_rejects_undeclared_or_non_function_callee(self):
+        """
+        Check when calling an undeclared function or a non-function variable, it raises a TypeCheckError
+        """
+        with self.assertRaises(TypeCheckError) as raised:
+            check(parse("missing(1)"))
+        self.assertEqual(
+            str(raised.exception),
+            "TYPE ERROR: undeclared function 'missing'",
+        )
+
+        with self.assertRaises(TypeCheckError) as raised:
+            check(parse("let f = 1 in f(true)"))
+        self.assertEqual(
+            str(raised.exception),
+            "TYPE ERROR: 'f' is not a function, got int",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
