@@ -7,7 +7,7 @@ attribute. Raise TypeCheckError(message) for type errors.
 
 from typing import Union
 
-from .ast_nodes import BinOp, Bool, If, Let, Node, Not, Num, Var
+from .ast_nodes import BinOp, Bool, Call, FunDef, If, Let, Node, Not, Num, Var
 from .errors import TypeCheckError
 
 INT, BOOL, FUN = "int", "bool", "int -> int"
@@ -52,6 +52,49 @@ def type_of(node: Node, env: dict[str, str]) -> str:
         body_env = env.copy()
         body_env[node.name] = value_type
         return type_of(node.body, body_env)
+
+    if isinstance(node, FunDef):
+        """
+        A function definition binds an integer parameter while checking the body.
+        It does not bind the function name in the body because MiniLang functions
+        are not recursive. The body must be an integer, and the function is
+        available in the rest expression with type int -> int.
+        """
+        body_env = env.copy()
+        body_env[node.param] = INT
+
+        """
+        Check the type of the body of the function should be an integer 
+        """
+        body_type = type_of(node.body, body_env)
+        if body_type != INT:
+            raise TypeCheckError(
+                f"function '{node.name}' body has type {body_type}, expected int"
+            )
+
+        """
+        Check the type of the rest of the expression should be an integer
+        """
+        rest_env = env.copy()
+        rest_env[node.name] = FUN
+        return type_of(node.rest, rest_env)
+
+    if isinstance(node, Call):
+        if node.name not in env:
+            raise TypeCheckError(f"undeclared function '{node.name}'")
+
+        function_type = env[node.name]
+        if function_type != FUN:
+            raise TypeCheckError(
+                f"'{node.name}' is not a function, got {function_type}"
+            )
+
+        argument_type = type_of(node.arg, env)
+        if argument_type != INT:
+            raise TypeCheckError(
+                f"function '{node.name}' requires int argument, got {argument_type}"
+            )
+        return INT
 
     if isinstance(node, Not):
         """
@@ -129,13 +172,12 @@ def type_of(node: Node, env: dict[str, str]) -> str:
             If it's an equality operator, 
             Either both operands should be of type INT or both should be of type BOOL
             """
-            valid_types = (
-                (left_type == INT and right_type == INT)
-                or (left_type == BOOL and right_type == BOOL)
+            valid_types = (left_type == INT and right_type == INT) or (
+                left_type == BOOL and right_type == BOOL
             )
             if not valid_types:
                 raise TypeCheckError(
-                    f"operator '!=' requires int or bool operands, "
+                    f"operator '{node.op}' requires int or bool operands, "
                     f"got {left_type} and {right_type}"
                 )
             return BOOL
