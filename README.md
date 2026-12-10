@@ -16,6 +16,20 @@ MCS2301 Principles of Programming Languages. Python 3.10 or later, standard libr
 | `run_tests.py` | Test runner; also writes `results.txt` |
 | `tests/public/` | The five public test programs |
 
+## Appendix A: Static Semantics Attribute Grammar
+
+| Attribute-grammar rule | Inherited and synthesized attributes |
+|---|---|
+| `Num(n)` | $\mathrm{env}\vdash n:\mathrm{int}$ |
+| `Bool(b)` | $\mathrm{env}\vdash b:\mathrm{bool}$ |
+| `Var(x)` | $\mathrm{env}(x)=T \Rightarrow \mathrm{env}\vdash x:T$; otherwise `TYPE ERROR: undeclared variable 'x'` |
+| `Let(x,e1,e2)` | $\mathrm{env}\vdash e_1:T_1$; $\mathrm{env}[x\mapsto T_1]\vdash e_2:T_2$; result $T_2$ |
+| `FunDef(f,x,e,r)` | $\mathrm{env}[x\mapsto\mathrm{int}]\vdash e:\mathrm{int}$, with $f$ not bound in the body; then $\mathrm{env}[f\mapsto\mathrm{int}\to\mathrm{int}]\vdash r:T$; result $T$ |
+| `Call(f,a)` | $\mathrm{env}(f)=\mathrm{int}\to\mathrm{int}$ and $\mathrm{env}\vdash a:\mathrm{int}$; result $\mathrm{int}$ |
+| `Not(e)` | $\mathrm{env}\vdash e:\mathrm{bool}$; result $\mathrm{bool}$ |
+| `If(c,t,e)` | $\mathrm{env}\vdash c:\mathrm{bool}$ and $\mathrm{env}\vdash t:T$, $\mathrm{env}\vdash e:T$; result $T$ |
+| `BinOp(op,e1,e2)` | Arithmetic and integer comparisons require $\mathrm{int}$ operands; boolean operators require $\mathrm{bool}$ operands; equality permits matching `int` or `bool` operands |
+
 You may extend or replace any of these files.
 
 ## Commands
