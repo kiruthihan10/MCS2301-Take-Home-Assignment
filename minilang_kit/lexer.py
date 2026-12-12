@@ -13,14 +13,15 @@ variant needs one of them as a keyword, add it to VARIANT_KEYWORDS.
 """
 import string
 from dataclasses import dataclass
+from typing import List, Set
 
 from .errors import ParseError
 
 KEYWORDS = {"let", "in", "fun", "if", "then", "else", "true", "false",
-            "and", "or", "not"}
+            "and", "or", "xor", "not"}
 
 # Add 'xor' (variant 3/8) or 'max' (variant 2/7) here if you need it.
-VARIANT_KEYWORDS: set[str] = set()
+VARIANT_KEYWORDS: Set[str] = set()
 
 # Longest operators first, so '<=' is not read as '<' followed by '='.
 # Identifiers and numbers use ASCII only, the same as the Java kit.
@@ -42,8 +43,8 @@ class Token:
         return f"Token({self.kind}, {self.value!r}, {self.line}:{self.col})"
 
 
-def tokenize(source: str) -> list[Token]:
-    tokens: list[Token] = []
+def tokenize(source: str) -> List[Token]:
+    tokens: List[Token] = []
     i, line, col = 0, 1, 1
     n = len(source)
     while i < n:

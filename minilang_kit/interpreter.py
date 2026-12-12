@@ -100,6 +100,11 @@ def evaluate(node: Node, env: dict, scope: str):
             right = _integer(right, node.op)
             return left < right if node.op == "<" else left <= right
         if node.op in ("==", "!="):
+            left_is_int = isinstance(left, int) and not isinstance(left, bool)
+            right_is_int = isinstance(right, int) and not isinstance(right, bool)
+            if not ((left_is_int and right_is_int) or
+                    (isinstance(left, bool) and isinstance(right, bool))):
+                raise RuntimeErrorML(f"{node.op} requires operands of the same type")
             result = left == right
             return result if node.op == "==" else not result
 

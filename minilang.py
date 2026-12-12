@@ -16,7 +16,7 @@ USAGE = ("usage: python minilang.py (run FILE --scope=static|dynamic"
          " | ast FILE | check FILE)")
 
 
-def main(argv: list[str]) -> int:
+def main(argv) -> int:
     if len(argv) < 2 or argv[0] not in ("run", "ast", "check"):
         print(USAGE)
         return 2

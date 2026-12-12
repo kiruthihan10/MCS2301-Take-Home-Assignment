@@ -3,6 +3,88 @@ import unittest
 from minilang_kit.ast_nodes import BinOp, Bool, Call, FunDef, If, Let, Num, Var
 from minilang_kit.errors import RuntimeErrorML
 from minilang_kit.interpreter import evaluate, format_value
+from minilang_kit.parser import parse
+from minilang_kit.typechecker import check
+
+
+class ComparisonTests(unittest.TestCase):
+    def test_less_equal_and_not_equal_parse_check_and_evaluate(self):
+        cases = (
+            ("2 <= 2", "true"),
+            ("2 <= 1", "false"),
+            ("2 != 3", "true"),
+            ("2 != 2", "false"),
+        )
+        for source, expected in cases:
+            with self.subTest(source=source):
+                program = parse(source)
+                self.assertEqual(check(program), "bool")
+                self.assertEqual(format_value(evaluate(program, {}, "static")), expected)
+
+
+class BooleanOperatorTests(unittest.TestCase):
+    def test_boolean_operators_parse_check_and_evaluate(self):
+        cases = (
+            ("true and true", "true"),
+            ("true and false", "false"),
+            ("false or true", "true"),
+            ("false or false", "false"),
+            ("true xor true", "false"),
+            ("true xor false", "true"),
+            ("not false", "true"),
+            ("not not true", "true"),
+        )
+        for source, expected in cases:
+            with self.subTest(source=source):
+                program = parse(source)
+                self.assertEqual(check(program), "bool")
+                self.assertEqual(format_value(evaluate(program, {}, "static")), expected)
+
+    def test_boolean_operators_preserve_precedence(self):
+        program = parse("not true or true and false xor true")
+        self.assertEqual("(or (not true) (xor (and true false) true))",
+                         program.sexp())
+
+    def test_and_or_short_circuit(self):
+        program = parse("false and missing")
+        self.assertEqual(format_value(evaluate(program, {}, "static")), "false")
+
+        program = parse("true or missing")
+        self.assertEqual(format_value(evaluate(program, {}, "static")), "true")
+
+    def test_required_boolean_precedence_sentence(self):
+        program = parse("true or false xor true and false")
+        self.assertEqual(
+            "(or true (xor false (and true false)))",
+            program.sexp(),
+        )
+        self.assertEqual(check(program), "bool")
+        self.assertEqual(format_value(evaluate(program, {}, "static")), "true")
+
+
+class LetAndConditionalTests(unittest.TestCase):
+    def test_let_binding_shadows_outer_binding(self):
+        program = parse("let x = 2 in let x = x + 3 in x * 2")
+        self.assertEqual(check(program), "int")
+        self.assertEqual(format_value(evaluate(program, {}, "static")), "10")
+
+    def test_conditional_selects_then_branch(self):
+        program = parse("if true then 10 else 20")
+        self.assertEqual(check(program), "int")
+        self.assertEqual(format_value(evaluate(program, {}, "static")), "10")
+
+    def test_conditional_selects_else_branch(self):
+        program = parse("if 1 <= 0 then 10 else 20")
+        self.assertEqual(check(program), "int")
+        self.assertEqual(format_value(evaluate(program, {}, "static")), "20")
+
+    def test_nested_let_and_conditional(self):
+        program = parse(
+            "let x = 5 in "
+            "if x != 3 and not false then x + 1 else x - 1"
+        )
+        self.assertEqual(check(program), "int")
+        self.assertEqual(format_value(evaluate(program, {}, "dynamic")), "6")
 
 
 class FunctionScopingTests(unittest.TestCase):
@@ -78,6 +160,11 @@ class FunctionScopingTests(unittest.TestCase):
             (Call("missing", Num(0)), "RUNTIME ERROR: undefined function 'missing'"),
             (Let("f", Num(1), Call("f", Num(0))),
              "RUNTIME ERROR: 'f' is not a function"),
+            (Var("missing"), "RUNTIME ERROR: unbound variable 'missing'"),
+            (BinOp("^", Num(2), Num(-1)),
+             "RUNTIME ERROR: negative exponent"),
+            (If(Num(1), Num(2), Num(3)),
+             "RUNTIME ERROR: if condition requires booleans"),
         ):
             with self.subTest(message=message):
                 with self.assertRaises(RuntimeErrorML) as error:
