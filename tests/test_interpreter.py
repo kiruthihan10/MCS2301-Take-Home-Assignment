@@ -7,6 +7,88 @@ from minilang_kit.parser import parse
 from minilang_kit.typechecker import check
 
 
+class RuntimeValueTests(unittest.TestCase):
+    def test_integer_and_boolean_literals(self):
+        integer = parse("42")
+        boolean_true = parse("true")
+        boolean_false = parse("false")
+
+        self.assertEqual(check(integer), "int")
+        self.assertEqual(check(boolean_true), "bool")
+        self.assertEqual(check(boolean_false), "bool")
+        self.assertEqual(format_value(evaluate(integer, {}, "static")), "42")
+        self.assertEqual(format_value(evaluate(boolean_true, {}, "static")), "true")
+        self.assertEqual(format_value(evaluate(boolean_false, {}, "static")), "false")
+
+    def test_integer_and_boolean_values_remain_distinct(self):
+        with self.assertRaises(RuntimeErrorML):
+            evaluate(Num(True), {}, "static")
+        with self.assertRaises(RuntimeErrorML):
+            evaluate(Bool(1), {}, "static")
+
+        self.assertEqual(check(parse("1 == 1")), "bool")
+        self.assertEqual(check(parse("true == false")), "bool")
+        self.assertNotEqual(check(parse("1")), check(parse("true")))
+
+
+class ArithmeticTests(unittest.TestCase):
+    def test_arithmetic_precedence_and_power_associativity(self):
+        cases = (
+            ("1 + 2 * 3", "7"),
+            ("8 - 3 - 2", "3"),
+            ("6 * 7", "42"),
+            ("7 / 2", "3"),
+            ("7 % 3", "1"),
+            ("2 ^ 5", "32"),
+            ("2 ^ 3 ^ 2", "64"),
+            ("1 + 2 * 3 ^ 2", "19"),
+        )
+        for source, expected in cases:
+            with self.subTest(source=source):
+                program = parse(source)
+                self.assertEqual(check(program), "int")
+                self.assertEqual(format_value(evaluate(program, {}, "static")), expected)
+
+    def test_integer_division_rounds_toward_zero(self):
+        cases = (
+            ("7 / 2", "3"),
+            ("(0 - 7) / 2", "-3"),
+            ("7 / (0 - 2)", "-3"),
+            ("(0 - 7) / (0 - 2)", "3"),
+        )
+        for source, expected in cases:
+            with self.subTest(source=source):
+                program = parse(source)
+                self.assertEqual(check(program), "int")
+                self.assertEqual(format_value(evaluate(program, {}, "static")), expected)
+
+    def test_integer_modulo(self):
+        cases = (
+            ("7 % 3", "1"),
+            ("(0 - 7) % 3", "-1"),
+            ("7 % (0 - 3)", "1"),
+            ("(0 - 7) % (0 - 3)", "-1"),
+        )
+        for source, expected in cases:
+            with self.subTest(source=source):
+                program = parse(source)
+                self.assertEqual(check(program), "int")
+                self.assertEqual(format_value(evaluate(program, {}, "static")), expected)
+
+    def test_arithmetic_runtime_failures_are_one_line(self):
+        cases = (
+            ("1 / 0", "RUNTIME ERROR: division by zero"),
+            ("1 % 0", "RUNTIME ERROR: modulo by zero"),
+            ("2 ^ (0 - 1)", "RUNTIME ERROR: negative exponent"),
+        )
+        for source, expected in cases:
+            with self.subTest(source=source):
+                program = parse(source)
+                with self.assertRaises(RuntimeErrorML) as error:
+                    evaluate(program, {}, "static")
+                self.assertEqual(str(error.exception), expected)
+
+
 class ComparisonTests(unittest.TestCase):
     def test_less_equal_and_not_equal_parse_check_and_evaluate(self):
         cases = (

@@ -39,9 +39,9 @@ def evaluate(node: Node, env: dict, scope: str):
         raise RuntimeErrorML(f"unknown scope '{scope}'")
 
     if isinstance(node, Num):
-        return node.value
+        return _integer(node.value, "integer literal")
     if isinstance(node, Bool):
-        return node.value
+        return _boolean(node.value, "boolean literal")
     if isinstance(node, Var):
         if node.name not in env:
             raise RuntimeErrorML(f"unbound variable '{node.name}'")
@@ -121,6 +121,12 @@ def evaluate(node: Node, env: dict, scope: str):
                 raise RuntimeErrorML("division by zero")
             quotient = abs(left) // abs(right)
             return -quotient if (left < 0) != (right < 0) else quotient
+        if node.op == "%":
+            if right == 0:
+                raise RuntimeErrorML("modulo by zero")
+            quotient = abs(left) // abs(right)
+            quotient = -quotient if (left < 0) != (right < 0) else quotient
+            return left - quotient * right
         if node.op == "^":
             if right < 0:
                 raise RuntimeErrorML("negative exponent")
