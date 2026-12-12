@@ -11,25 +11,30 @@ from .errors import RuntimeErrorML
 
 
 @dataclass
-class _Function:
+class _Function:  #stores information about te function
     param: str
     body: Node
     defining_env: Optional[dict]
 
 
-def _integer(value, context: str) -> int:
+def _integer(value, context: str) -> int:  
+    """Checks whether a value is an integer. Rejects Boolean values and other data types."""
     if not isinstance(value, int) or isinstance(value, bool):
         raise RuntimeErrorML(f"{context} requires integers")
     return value
 
 
-def _boolean(value, context: str) -> bool:
+def _boolean(value, context: str) -> bool: 
+    """Checks whether a value is Boolean (true or false)."""
     if not isinstance(value, bool):
         raise RuntimeErrorML(f"{context} requires booleans")
     return value
 
 
-def evaluate(node: Node, env: dict, scope: str):
+def evaluate(node: Node, env: dict, scope: str): 
+    
+    """	The main interpreter function. Evaluates AST nodes, performs calculations, handles variables, functions, conditions and scoping."""
+
     if scope not in ("static", "dynamic"):
         raise RuntimeErrorML(f"unknown scope '{scope}'")
 
